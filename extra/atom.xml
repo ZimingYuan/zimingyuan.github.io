@@ -2,7 +2,19 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>VnYzm的博客</title>
   <id>https://vnyzm.top/</id>
-  <updated>2026-11-25T00:00:00+08:00</updated>
+  <updated>2026-12-13T00:00:00+08:00</updated>
+  <entry>
+    <title>VRM桌宠制作记录</title>
+    <author>
+      <name>VnYzm</name>
+    </author>
+    <link href="/html/VRM%E6%A1%8C%E5%AE%A0%E5%88%B6%E4%BD%9C%E8%AE%B0%E5%BD%95.html"/>
+    <id>https://vnyzm.top/html/VRM%E6%A1%8C%E5%AE%A0%E5%88%B6%E4%BD%9C%E8%AE%B0%E5%BD%95.html</id>
+    <category term="技术"/>
+    <updated>2026-12-13T00:00:00+08:00</updated>
+    <published>2026-12-13T00:00:00+08:00</published>
+    <summary>最近在 B 站上刷到一个制作 VRM 桌宠的教程视频，主要是使用 Tripo3D 进行 AI 建模和纹理绘制，然后使用 Blender 修复模型和纹理的细节、绑骨骼等操作，看起来挺简单的，最后效果也很不错...</summary>
+  </entry>
   <entry>
     <title>游戏玩后感：Cross†Channel</title>
     <author>

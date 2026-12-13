@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN" xml:lang="zh-CN" data-theme="tufte">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="description" content="VRM桌宠制作记录" />
+  <meta name="keywords" content="vrm, 桌宠, blender, tripo3d, ai建模, 3d建模" />
+  <style>
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    span.underline{text-decoration: underline;}
+    div.column{display: inline-block; vertical-align: top; width: 50%;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    ul.task-list{list-style: none;}
+  </style>
+  <link rel="stylesheet" href="/extra/classless.css" />
+  <script>
+      let search = () => {
+          let word = document.querySelector('input');
+          if (word.value.length == 0) {
+              word.focus();
+          } else {
+              location.href = '/search.html?' + word.value;
+          }
+      };
+      window.onload = () => {
+          document.querySelector('input').addEventListener(
+              'keydown',  (event) => {
+                  if (event.key == 'Enter') search();
+          });
+      }
+  </script>
+  <link rel="icon" href="/img/favicon.ico" type="image/x-icon" />
+  <link rel="shortcut icon" href="/img/favicon.ico" type="image/x-icon" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@callmebill/lxgw-wenkai-web@latest/lxgwwenkai-regular/result.css?v=1" />
+  <title>VRM桌宠制作记录</title>
+  <!--[if lt IE 9]>
+    <script src="//cdnjs.cloudflare.com/ajax/libs/html5shiv/3.7.3/html5shiv-printshiv.min.js"></script>
+  <![endif]-->
+</head>
+<body>
+    <nav>
+        <ul>
+            <li><big>VnYzm的博客</big></li>
+            <li><a href="/index.html">所有文章</a> ▾
+                <ul>
+                    <li><a href="/technique.html">技术</a></li>
+                    <li><a href="/miscellany.html">杂谈</a></li>
+                    <li><a href="/share.html">分享</a></li>
+                </ul>
+            </li>
+            <li><a href="/friends.html">友链</a></li>
+            <li><a href="/html/关于.html">关于</a></li>
+            <li><a href="https://www.travellings.cn/go.html" target="_blank">开往</a></li>
+            <li><a href="/extra/atom.xml">RSS</a></li>
+            <li class="float-right">
+              <div style="position: relative; display: inline-block;">
+                <input type="search" placeholder="搜索标题" style="margin: 0; padding-right: 2em;">
+                <button style="position: absolute; right: 0; top: 50%; transform: translateY(-50%); border: none; background: transparent; margin: 0;" onclick="search()">
+                  <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <path d="M15.7955 15.8111L21 21M18 10.5C18 14.6421 14.6421 18 10.5 18C6.35786 18 3 14.6421 3 10.5C3 6.35786 6.35786 3 10.5 3C14.6421 3 18 6.35786 18 10.5Z" stroke="var(--cfg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path> </g></svg>
+                </button>
+              </div>
+            </li>
+        </ul>
+    </nav>
+<header id="title-block-header">
+<h1 class="title">VRM桌宠制作记录</h1>
+<hr>
+</header>
+<style>
+#title-block-header { padding-top: 100px; }
+#vrm-sit-stage {
+  position: relative;
+  width: 160px;
+  height: 320px;
+  margin-left: auto;
+  margin-right: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+#vrm-sit-stage canvas { display: block; width: 100%; height: 100%; }
+@media (max-width: 45rem) {
+  #title-block-header { padding-top: 120px; }
+  #vrm-sit-stage { width: 110px; height: 220px; }
+}
+</style>
+<div id="vrm-sit-stage">
+<canvas id="vrm-sit-canvas">
+</canvas>
+</div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.176.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/",
+    "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.5.4/lib/three-vrm.module.min.js",
+    "@pixiv/three-vrm-animation": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-animation@3.5.4/lib/three-vrm-animation.module.min.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils, VRMExpressionPresetName } from '@pixiv/three-vrm';
+import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
+// 模型与动画用的是相对路径（文章页在 /html/ 下），部署后解析为 /img/girl.vrm
+const VRM_URL = '../img/girl.vrm';
+const VRMA_URL = '../img/girl.vrma';
+// 落座点＝胯骨投影位置再往下偏移的比例（占 canvas 高度），让分割线贴在大腿根部而不是胯骨中心
+const SEAT_OFFSET = 0.08;
+// 眨眼三段时长（秒）：快闭、闭合保持、慢睁
+const BLINK_CLOSE = 0.09;
+const BLINK_HOLD = 0.05;
+const BLINK_OPEN = 0.19;
+const smoothstep = (x) => x * x * (3 - 2 * x);
+const randomBetween = (min, max) => min + Math.random() * (max - min);
+const wrap = document.getElementById('vrm-sit-stage');
+const canvas = document.getElementById('vrm-sit-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+camera.position.set(0, 2.6, 4.3);
+camera.lookAt(0, 1.0, 0);
+// MToon 的明暗分区由方向光的 NdotL 决定，纯环境光会完全平涂
+scene.add(new THREE.AmbientLight(0xffffff, 3.0));
+const keyLight = new THREE.DirectionalLight(0xffffff, 0.35);
+keyLight.position.set(1, 2, 1.5);
+scene.add(keyLight);
+const fillLight = new THREE.DirectionalLight(0xffffff, 0.15);
+fillLight.position.set(-1.5, 1, -1);
+scene.add(fillLight);
+let vrm = null;
+let mixer = null;
+let blinker = null;
+let trackedBoneNames = new Set();
+let needAnchor = true;
+function resize() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  needAnchor = true;
+}
+new ResizeObserver(resize).observe(wrap);
+window.addEventListener('resize', resize);
+resize();
+const loader = new GLTFLoader();
+loader.register((parser) => new VRMLoaderPlugin(parser));
+loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
+// 眨眼：优先用 blink 预设，没有则退化为 blinkLeft + blinkRight 双写
+function createBlinker(target) {
+  const manager = target.expressionManager;
+  if (!manager) return null;
+  const has = (name) => !!manager.presetExpressionMap?.[name] || !!manager.getExpression?.(name) || !!manager.expressions?.some((expression) => expression.expressionName === name);
+  let names = [];
+  if (has(VRMExpressionPresetName.Blink)) names = [VRMExpressionPresetName.Blink];
+  else if (has(VRMExpressionPresetName.BlinkLeft) && has(VRMExpressionPresetName.BlinkRight)) names = [VRMExpressionPresetName.BlinkLeft, VRMExpressionPresetName.BlinkRight];
+  if (names.length === 0) return null;
+  const total = BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN;
+  const setWeight = (w) => { for (const name of names) manager.setValue(name, w); };
+  const curveWeight = (t) => {
+    if (t < BLINK_CLOSE) return smoothstep(t / BLINK_CLOSE);
+    if (t < BLINK_CLOSE + BLINK_HOLD) return 1;
+    return 1 - smoothstep(Math.min(1, (t - BLINK_CLOSE - BLINK_HOLD) / BLINK_OPEN));
+  };
+  let blinkTime = -1;
+  let nextIn = randomBetween(2, 6);
+  let chained = false;
+  return {
+    update(dt) {
+      if (blinkTime >= 0) {
+        blinkTime += dt;
+        if (blinkTime >= total) {
+          blinkTime = -1;
+          setWeight(0);
+          nextIn = chained ? randomBetween(0.1, 0.18) : randomBetween(2, 6);
+          chained = false;
+        } else {
+          setWeight(curveWeight(blinkTime));
+        }
+      } else {
+        setWeight(0);
+        nextIn -= dt;
+        if (nextIn <= 0) {
+          blinkTime = 0;
+          if (Math.random() < 0.18) chained = true;
+        }
+      }
+    },
+  };
+}
+// 头/颈跟随光标：不依赖眼球骨骼，任何模型都有效
+const gazeNdc = new THREE.Vector2(0, 0);
+const aim = new THREE.Vector2(0, 0);
+const headWorld = new THREE.Vector3();
+const headNdc = new THREE.Vector3();
+const follow = { yaw: 0, pitch: 0, ready: false };
+const _worldRot = new THREE.Quaternion();
+const _parentRot = new THREE.Quaternion();
+const _deltaLocal = new THREE.Quaternion();
+const _euler = new THREE.Euler();
+window.addEventListener('pointermove', (event) => {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  const ny = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
+  gazeNdc.set(THREE.MathUtils.clamp(nx, -1, 1), THREE.MathUtils.clamp(ny, -1, 1));
+});
+function updateAim() {
+  const headNode = vrm.humanoid?.getRawBoneNode?.('head') || vrm.humanoid?.getNormalizedBoneNode?.('head');
+  if (headNode) headNode.getWorldPosition(headWorld);
+  else vrm.scene.getWorldPosition(headWorld);
+  headNdc.copy(headWorld).project(camera);
+  aim.set(THREE.MathUtils.clamp(gazeNdc.x - headNdc.x, -1, 1), THREE.MathUtils.clamp(gazeNdc.y - headNdc.y, -1, 1));
+}
+// 直接把"绕世界 Y 转 yaw、绕世界 X 转 pitch"作用到骨骼上，不受模型朝向影响
+function applyWorldYawPitch(node, yaw, pitch) {
+  if (Math.abs(yaw) < 1e-5 && Math.abs(pitch) < 1e-5) return;
+  _euler.set(-pitch, yaw, 0, 'YXZ');
+  _worldRot.setFromEuler(_euler);
+  node.parent.getWorldQuaternion(_parentRot);
+  _deltaLocal.copy(_parentRot).invert().multiply(_worldRot).multiply(_parentRot);
+  if (trackedBoneNames.has(node.name)) node.quaternion.multiply(_deltaLocal);
+  else node.quaternion.copy(_deltaLocal);
+}
+function updateHeadFollow(dt) {
+  const headNode = vrm.humanoid?.getNormalizedBoneNode?.('head');
+  if (!headNode) return;
+  const neckNode = vrm.humanoid?.getNormalizedBoneNode?.('neck');
+  const targetYaw = THREE.MathUtils.degToRad(aim.x * 32);
+  const targetPitch = THREE.MathUtils.degToRad(aim.y * 18);
+  const k = 1 - Math.exp(-8 * dt);
+  if (!follow.ready) {
+    follow.yaw = targetYaw;
+    follow.pitch = targetPitch;
+    follow.ready = true;
+  } else {
+    follow.yaw += (targetYaw - follow.yaw) * k;
+    follow.pitch += (targetPitch - follow.pitch) * k;
+  }
+  const neckShare = neckNode ? 0.35 : 0;
+  if (neckNode) applyWorldYawPitch(neckNode, follow.yaw * neckShare, follow.pitch * neckShare);
+  applyWorldYawPitch(headNode, follow.yaw * (1 - neckShare), follow.pitch * (1 - neckShare));
+}
+// 把胯骨投影位置对齐到标题下方那条分割线：用负 margin 把 canvas 往上提
+const anchorPos = new THREE.Vector3();
+function anchor() {
+  const hips = vrm.humanoid?.getNormalizedBoneNode?.('hips');
+  if (!hips) return;
+  hips.getWorldPosition(anchorPos);
+  anchorPos.project(camera);
+  const frac = THREE.MathUtils.clamp((1 - anchorPos.y) / 2 + SEAT_OFFSET, 0, 1);
+  wrap.style.marginTop = (-frac * wrap.clientHeight).toFixed(1) + 'px';
+}
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (mixer) mixer.update(dt);
+  if (blinker) blinker.update(dt);
+  if (vrm) {
+    updateAim();
+    updateHeadFollow(dt);
+    vrm.update(dt);
+    if (needAnchor) {
+      anchor();
+      needAnchor = false;
+    }
+  }
+  renderer.render(scene, camera);
+}
+animate();
+(async () => {
+  const gltf = await loader.loadAsync(VRM_URL);
+  const loaded = gltf.userData.vrm;
+  if (!loaded) throw new Error('文件里没有 VRM 数据');
+  VRMUtils.removeUnnecessaryVertices(gltf.scene);
+  VRMUtils.combineSkeletons(gltf.scene);
+  VRMUtils.combineMorphs(loaded);
+  if (loaded.meta?.metaVersion === '0') VRMUtils.rotateVRM0(loaded);
+  loaded.scene.traverse((obj) => { obj.frustumCulled = false; });
+  scene.add(loaded.scene);
+  vrm = loaded;
+  mixer = new THREE.AnimationMixer(vrm.scene);
+  blinker = createBlinker(vrm);
+  const animGltf = await loader.loadAsync(VRMA_URL);
+  const vrmAnimation = animGltf.userData.vrmAnimations?.[0];
+  if (vrmAnimation) {
+    const clip = createVRMAnimationClip(vrmAnimation, vrm);
+    trackedBoneNames = new Set(clip.tracks.map((track) => track.name.split('.')[0]));
+    const action = mixer.clipAction(clip);
+    action.setLoop(THREE.LoopRepeat, Infinity);
+    action.play();
+  }
+  needAnchor = true;
+})().catch((error) => console.warn('[vrm] 加载失败', error));
+</script>
+<h3 id="背景">背景</h3>
+<p>最近在 B 站上刷到一个制作 VRM 桌宠的教程视频，主要是使用 Tripo3D 进行 AI 建模和纹理绘制，然后用 Blender 修复模型与纹理的细节、绑定骨骼。整套流程看起来挺简单，效果也很不错，于是我就跟着做了一遍，完成了本博客看板娘的 VRM 桌宠，还是挺可爱的。另外这是我第一次体验 AI 建模，因此也有些心得体会，特在这里分享一下。</p>
+<iframe src="//player.bilibili.com/player.html?isOutside=true&amp;aid=117563153451914&amp;bvid=BV1nn486sEbu&amp;cid=43350034058&amp;p=1&amp;autoplay=0" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true" width="800" height="450">
+</iframe>
+<p>本文是在这个视频的基础上介绍自己的经验，所以建议先看视频，再读本文。</p>
+<h3 id="参考图生成">参考图生成</h3>
+<p>首先是参考图生成，教程视频里用的是 GPT，我就退而求其次，改用豆包 Seedream 5.5 了（豆包现在画画水平还是不错的，主要是指令遵循方面比较拉垮，但一天能免费画几十张，还能要求什么呢🤔）。在浪费了大量 Tripo3D 积分后，我才发现生图也是挺有讲究的，我这里推荐的工作流是：</p>
+<pre><code>生成 T-Pose 参考图-&gt;转成卡通渲染风格，去除衣服褶皱、光照等影响-&gt;去掉描边，简化一些细节，比如刘海-&gt;生成 3D 渲染图-&gt;生成背面图</code></pre>
+<p><img src="/img/VRM桌宠制作记录_1.jpg" /></p>
+<p>第一步就不说了。第二步主要是为了建模时尽量不让衣服上的褶皱影响模型拓扑，因为我们的模型最终是要动起来的，褶皱在变形的时候可能会出现异常。第三步则是减少 AI 建模时的一些细节问题，比方说刘海如果太精细，AI 生成的效果可能会比较差。</p>
+<p>第四步是重中之重，个人实测，转成 3D 渲染风格后能极大提升纹理生成的效果。下图是直接拿第三步的图建模并生成纹理的效果：</p>
+<p><img src="/img/VRM桌宠制作记录_2.jpg" /></p>
+<p>可以看到这张脸很奇怪。而下图是基于 3D 渲染图生成的效果：</p>
+<p><img src="/img/VRM桌宠制作记录_3.jpg" /></p>
+<p>哪个更协调一看便知。肤色虽然看起来偏红，但实际渲染的时候完全没有问题，说明颜色也比上一张图要好。估计这类 3D 建模模型在训练时，训练集大部分都是“实物照片→扫描仪生成的 3D 模型”这样的映射，所以用“实物”作为参考，比二次元图片效果要好得多。</p>
+<p>第五步主要是减少 3D 建模出错的可能，比如本博客的看板娘后脑勺有个蝴蝶结（其实按现实来说，这个蝴蝶结应该安在发箍上，但我一开始没注意到，所以就不管了，当作二次元的神奇发饰吧😛）。如果不给参考图，模型可能会让蝴蝶结的尾巴穿模进后脑勺：</p>
+<p>虽然 Tripo3D 自带一个三视图生成模型，但它好像不能像豆包那样在生成之后再提意见让模型继续修改，所以我还是在豆包里操作的。</p>
+<h3 id="tripo3d-建模">Tripo3D 建模</h3>
+<p>非常遗憾地告诉大家，Tripo3D 建模，<strong>要花钱</strong>。原因是我们的模型要用来做动画，必须选择“智能网格”建模，而“智能网格”模型的导出不在免费会员的权益范围内，因此必须充会员才能导出。</p>
+<p>这里也大概介绍一下 Tripo3D 会员，Tripo3D 分<a href="https://tripo3d.ai">国际站</a>和<a href="https://www.tripo3d.com/">国内站</a>。我个人感觉两个站 3D 建模的效果是差不多的，生图（纹理生成、图片生成、三视图生成等）模型应该是国际站强一些。但国内站有个“尝鲜版”会员，2026 年 12 月看到的费用是 40 块每月，而国际版最低是“专业版”会员，140 块每月。此外，国内站的新账号还能花 17.5 块（2026 年 11 月）买个周会员试试水，我买的就是这个。</p>
+<p>使用 Tripo3D 建模时，需要注意模型生成的面数。因为教程视频是新手向的，表情制作教的是用贴图来模拟，这就需要模型的脸部是一个平面。然而，如果设定的面数太高，生成时可能就会把睫毛、眉毛、眼眶、眼球等结构都做成立体的，这时做表情就不能像教程视频那样用贴图模拟了，难度会大很多。当然，如果是专业人士，这样反而更好，可以做出更复杂的表情，但我是新手，所以还是按视频来。</p>
+<p><img src="/img/VRM桌宠制作记录_4.jpg" /></p>
+<p><em>甚至连眼睛的高光都做成立体的了</em></p>
+<p>我的看板娘大概 5000 面时脸部就是平面，而 10000 面时就会出现立体结构，所以最后选择的是 5000 面。这也是为什么我前面说要简化细节：要让脸部保持平面，就必须降低面数；而面数一低，图片细节又太多的话，就容易出错。目前好像没有局部细化的功能，至少我没找到，如果有朋友知道这个问题怎么解决，可以在评论区分享。</p>
+<h3 id="模型和纹理修复">模型和纹理修复</h3>
+<p>这个没什么好说的，主要就是按教程视频操作。不知道为啥教程视频里的模型这么干净，我用 Tripo3D 生成的模型，纹理在边边角角有很多粗糙的地方，必须手动修复，还是挺麻烦的。也就注意两点：</p>
+<ul>
+<li>使用纹理绘制的对称功能时，需要先确认自己要画的部分是否对称。比如两边鬓发可能不对称，这时如果开对称模式涂鬓发，就可能画到其他地方。</li>
+<li>勾画的时候除了用遮罩功能，也可以善用隐藏功能来涂一些难以涂到的位置。具体做法是在编辑模式选择一些面，按 H 键隐藏起来，这些隐藏状态在纹理绘制模式下同样生效；要恢复就回到编辑模式按 Alt+H 键全部恢复。这个功能在后面返工的时候用得更多，因为绑好骨骼之后，角色做动作会暴露很多原先藏在模型内部的地方，比如袖口<small>、裙底</small>等，这时就得隐藏外层衣服的面，才能画到里面的部分。</li>
+</ul>
+<h3 id="绑骨和权重">绑骨和权重</h3>
+<p>这一块感觉真的是博大精深，视频也只讲了点皮毛，以后我还得继续学习。视频里面只要手掌用热贴图模式、身体用体素模式生成权重就可以了，但我的模型脚也必须用热贴图模式生成，不然就会出现变形，不知道为什么。另外，我还发现了一个更简单的、局部切换热贴图模式的方法：在权重编辑模式用<code>Alt+鼠标左键</code>选中要重新生成的骨骼，然后直接点<code>权重-自动按骨骼指定</code>，这样该骨骼附近模型区域的权重就会以热贴图模式重绘，不用先在编辑模式选择再用 ARP 切换。</p>
+<p>另外有一点很重要，就是最好在这一步把权重调好，后面尽量不要返工。因为 ARP 插件很恶心，它一做体素模式绑定，就会把整个模型解绑。所以你要是后面又做了别的步骤（比如给辫子绑了骨骼、重新绘制了局部权重等），再想重新让某个地方以体素模式绑定，就意味着这些步骤都要重做，那还不如自己手动调整。所以，最好在这一步就把需要用体素模式绑定的部分搞好。当然这是我作为新手的看法，如果有大佬知道这个问题怎么解决，欢迎在评论区分享。</p>
+<p>我的模型目前还有点问题，至今都没彻底解决，主要是肩膀和上臂连接点的位置问题。以下是示意截图：</p>
+<p><img src="/img/VRM桌宠制作记录_5.jpg" /></p>
+<p><em>如果连接点更靠近身体，那么手臂放下时就会出现穿模，尤其是小臂也往身体内侧收的时候，穿模更明显</em></p>
+<p><img src="/img/VRM桌宠制作记录_6.jpg" /></p>
+<p><em>而如果连接点远离身体，虽然不会穿模，但手臂放下时会显得肩膀很臃肿，不太好看</em></p>
+<p>这让我陷入了两难。个人认为可能是模型本身就有问题，目前我是靠把肩膀附近的面往下压并向内收，同时让肩膀的权重分布呈现一个斜面，来缓解这个问题。但在 Mate Engine 里，仍有部分动作会出现手部穿模，肩膀也比较宽。如果有大佬知道怎么解决，可以告诉我；后面有时间我也会尝试让 Agent 接入 Blender MCP，把现象展示给多模态模型，看看 AI 有没有什么思路。</p>
+<p><img src="/img/VRM桌宠制作记录_7.jpg" /></p>
+<p><em>缓解方案的肩膀权重分布</em></p>
+<p><img src="/img/VRM桌宠制作记录_8.jpg" /></p>
+<p><em>Mate Engine 截图，可以看到即使用了缓解方案，部分动作仍会出现穿模</em></p>
+<h3 id="弹簧骨骼">弹簧骨骼</h3>
+<p>这个按照教程视频操作就可以了，不过我在辫子之外，还给看板娘后脑勺蝴蝶结的丝带绑了弹簧骨骼。视频里没有介绍各参数的意义，我问了下大肥鱼，答案是除了关节半径外，有两个参数比较重要：</p>
+<ul>
+<li>Stiffness Force (刚度)：控制弹簧恢复到原始位置的力量。值越高，骨骼越“硬”，摆动幅度越小，回弹越快；值越低，则越“软”，摆动幅度更大。</li>
+<li>Drag Force (阻力/阻尼)：模拟空气阻力，用于衰减运动。值越高，摆动会越快平息，运动显得“迟钝”或“沉重”；值越低，运动则更“轻盈”或“活跃”，但过高的值也可能导致异常的大幅摆动。</li>
+</ul>
+<p>视频里没有改这两个参数，对辫子来说正合适；但丝带毕竟比辫子轻得多，所以我把这两个参数都调小了。</p>
+<p>此外要注意，弹簧骨骼至少要做两段才会生效。我一开始想着丝带中间不需要弯曲，就只做了一段，结果丝带直接不动了。</p>
+<h3 id="剩余部分">剩余部分</h3>
+<p>至于表情制作和 Mate Engine 的使用，没什么好说的，按教程视频操作即可。</p>
+<p>对于看板娘在网页前端的显示，则是让 TRAE 调用大肥鱼帮我写的：参考<a href="https://github.com/tk256ailab/vrm-viewer">这个项目</a>，写了一个能在网页 canvas 上显示 VRM 模型并播放 VRMA 动画的页面，模型还会定时执行 VRM 的 blink 眨眼动作，并把脸转向鼠标指针的位置。总共花了 30 多积分（闲时），而且 TRAE 有 browser 工具，遇到显示问题能自己截图、自己分析，所以性价比还是挺高的。这里附上我的 TRAE 邀请链接，看看有没有人有兴趣：https://www.trae.cn/events/code-fission/99EYS27DGVHH?utm_source=copy_link&amp;utm_medium=code_fission</p>
+<p>关于动画，Mate Engine 的动画好像是参数化的，弄不出来，而网上的 VRMA 动画资源又没有比较合适的，所以我就自己做了。做法和 Blender 做其他动画没有任何区别，就是切到姿态模式调动作、插关键帧。VRM 插件支持将 Blender 中的动画导出为 VRMA 格式。</p>
+<h3 id="总结">总结</h3>
+<p>这个教程视频挺好的，可以在比较短的时间内跟着做出一个效果不错的成品，很适合时间有限、又对桌宠这类东西感兴趣的人。</p>
+<p>同时我也发现，对于没有画画基础的新手来说，如果想制作动画、游戏资产等，直接借助 AI 上手 3D 建模可能更方便。我之前关注得比较多的是 Live2D，但 Live2D 的 AI 工具可以说是比较匮乏的：截至 2026 年 12 月，观感最好的是 see-through 自动拆图模型，但这个项目还没有形成稳定的商业工作流；而 Live2D 工作流中最重要的蒙皮、网格变形等操作，网上虽然有一大堆号称全自动的工具，但大多是 vibe coding 出来的玩具，我拿自己的图片一试就错漏百出，完全不适合新手。估计原因一方面是 Live2D 是日本人主导的工作流，日本人比较保守；另一方面是 Live2D 和绘圈关系比较大，而绘圈对 AI 也比较抵触。</p>
+<p>而 3D 建模则不一样：首先有比较成熟的开源 3D 工具 Blender；其次，和 3D 建模关联的几个圈子，比如 3D 打印、MMD、VRChat 等，都是比较开放且拥抱 AI 的社区。3D 建模这一块的 AI 也比较成熟，我在学校的时候就听过点云、SDF、高斯喷溅等 AI 建模或渲染技术，现在也发展出了 Tripo3D、混元等商业建模工具；同时各类通用 LLM 的建模水平也在增强，时不时就听说 GPT-6.X Astra 之类的模型在 3D 建模方面又“核弹爆炸，震惊瘫坐”了。所以说，新手要做点有趣的东西，3D 建模绝对是值得尝试的。</p>
+<p><img src="/img/VRM桌宠制作记录_9.jpg" /></p>
+<p><em>Mate Engine 的跳舞功能，用户可以直接复用别人做好的精美动作，不需要对模型进行任何修改</em></p>
+<hr style="margin-top: 2em; margin-bottom: 2em;">
+<script src="https://giscus.app/client.js"
+        data-repo="ZimingYuan/zimingyuan.github.io"
+        data-repo-id="R_kgDOJC7aTg"
+        data-category="Comment"
+        data-category-id="DIC_kwDOJC7aTs4C4alt"
+        data-mapping="title"
+        data-strict="0"
+        data-reactions-enabled="0"
+        data-emit-metadata="0"
+        data-input-position="top"
+        data-theme="https://vnyzm.top/extra/giscus.css"
+        data-lang="zh-CN"
+        data-loading="lazy"
+        crossorigin="anonymous"
+        async>
+</script>
+<footer>
+    <hr>
+    <center>
+        Powered by <a href="https://github.com/ZimingYuan/Yblogs" target="_blank">Yblogs</a><br>
+        转载请注明出处<br>
+        © 2026 VnYzm的博客<br>
+    </center>
+</footer>
+</body>
+</html>
