@@ -69,26 +69,18 @@
 <hr>
 </header>
 <style>
-#title-block-header { padding-top: 100px; }
 #vrm-sit-stage {
-  position: relative;
+  position: absolute;
   width: 160px;
   height: 320px;
-  margin-left: auto;
-  margin-right: 0;
   pointer-events: none;
   z-index: 2;
+  opacity: 0;
+  transition: opacity 0.3s;
 }
 #vrm-sit-stage canvas { display: block; width: 100%; height: 100%; }
-@media (max-width: 45rem) {
-  #title-block-header { padding-top: 120px; }
-  #vrm-sit-stage { width: 110px; height: 220px; }
-}
+@media (max-width: 45rem) { #vrm-sit-stage { width: 110px; height: 220px; } }
 </style>
-<div id="vrm-sit-stage">
-<canvas id="vrm-sit-canvas">
-</canvas>
-</div>
 <script type="importmap">
 {
   "imports": {
@@ -107,8 +99,11 @@ import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-v
 // 模型与动画用的是相对路径（文章页在 /html/ 下），部署后解析为 /img/girl.vrm
 const VRM_URL = '../img/girl.vrm';
 const VRMA_URL = '../img/girl.vrma';
-// 落座点＝胯骨投影位置再往下偏移的比例（占 canvas 高度），让分割线贴在大腿根部而不是胯骨中心
-const SEAT_OFFSET = 0.08;
+// 落座点＝胯骨投影位置再往下偏移的比例（占 canvas 高度），让分割线贴在大腿根部而不是胯骨中心。
+// 这个值越小，模型整体越靠下（每 0.01 约 3px）；想往下挪就减，想往上抬就加
+const SEAT_OFFSET = 0.045;
+// 头发、蝴蝶结在 head 骨骼之上大约占 canvas 高度的比例，用来算"上半身越过分割线多高"
+const HEAD_CLEARANCE = 0.19;
 // 眨眼三段时长（秒）：快闭、闭合保持、慢睁
 const BLINK_CLOSE = 0.09;
 const BLINK_HOLD = 0.05;
@@ -116,6 +111,7 @@ const BLINK_OPEN = 0.19;
 const smoothstep = (x) => x * x * (3 - 2 * x);
 const randomBetween = (min, max) => min + Math.random() * (max - min);
 const wrap = document.getElementById('vrm-sit-stage');
+const spacer = document.getElementById('vrm-sit-spacer');
 const canvas = document.getElementById('vrm-sit-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -247,17 +243,36 @@ function updateHeadFollow(dt) {
   if (neckNode) applyWorldYawPitch(neckNode, follow.yaw * neckShare, follow.pitch * neckShare);
   applyWorldYawPitch(headNode, follow.yaw * (1 - neckShare), follow.pitch * (1 - neckShare));
 }
-// 把胯骨投影位置对齐到标题下方那条分割线：用负 margin 把 canvas 往上提
+// 把胯骨投影位置对齐到评论区上方那条分割线（模板里 body 的直接子元素 hr），用绝对定位脱离文档流
 const anchorPos = new THREE.Vector3();
+let ruleEl = null;
 function anchor() {
   const hips = vrm.humanoid?.getNormalizedBoneNode?.('hips');
   if (!hips) return;
+  ruleEl = ruleEl || document.querySelector('body > hr');
+  if (!ruleEl) return;
+  const wrapWidth = wrap.clientWidth;
+  const wrapHeight = wrap.clientHeight;
   hips.getWorldPosition(anchorPos);
   anchorPos.project(camera);
   const frac = THREE.MathUtils.clamp((1 - anchorPos.y) / 2 + SEAT_OFFSET, 0, 1);
-  wrap.style.marginTop = (-frac * wrap.clientHeight).toFixed(1) + 'px';
+  // 上半身是透明画布里的实体，用一个等高的空块把正文顶上去，免得模型压住文字
+  let headFrac = frac;
+  const headNode = vrm.humanoid?.getNormalizedBoneNode?.('head');
+  if (headNode) {
+    headNode.getWorldPosition(anchorPos);
+    anchorPos.project(camera);
+    headFrac = (1 - anchorPos.y) / 2 - HEAD_CLEARANCE;
+  }
+  spacer.style.height = Math.max(0, (frac - headFrac) * wrapHeight).toFixed(1) + 'px';
+  const bodyRect = document.body.getBoundingClientRect();
+  const ruleRect = ruleEl.getBoundingClientRect();
+  wrap.style.top = (ruleRect.top - bodyRect.top - frac * wrapHeight).toFixed(1) + 'px';
+  wrap.style.left = (ruleRect.right - wrapWidth - bodyRect.left).toFixed(1) + 'px';
+  wrap.style.opacity = 1;
 }
 const clock = new THREE.Clock();
+let lastAnchorAt = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.1);
@@ -267,9 +282,12 @@ function animate() {
     updateAim();
     updateHeadFollow(dt);
     vrm.update(dt);
-    if (needAnchor) {
+    // 图片、字体、评论区懒加载都会让分割线上下移动，所以定期重新对齐一次
+    const now = performance.now();
+    if (needAnchor || now - lastAnchorAt > 500) {
       anchor();
       needAnchor = false;
+      lastAnchorAt = now;
     }
   }
   renderer.render(scene, camera);
@@ -302,7 +320,7 @@ animate();
 </script>
 <h3 id="背景">背景</h3>
 <p>最近在 B 站上刷到一个制作 VRM 桌宠的教程视频，主要是使用 Tripo3D 进行 AI 建模和纹理绘制，然后用 Blender 修复模型与纹理的细节、绑定骨骼。整套流程看起来挺简单，效果也很不错，于是我就跟着做了一遍，完成了本博客看板娘的 VRM 桌宠，还是挺可爱的。另外这是我第一次体验 AI 建模，因此也有些心得体会，特在这里分享一下。</p>
-<iframe src="//player.bilibili.com/player.html?isOutside=true&amp;aid=117563153451914&amp;bvid=BV1nn486sEbu&amp;cid=43350034058&amp;p=1&amp;autoplay=0" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true" width="800" height="450">
+<iframe src="//player.bilibili.com/player.html?isOutside=true&amp;aid=117563153451914&amp;bvid=BV1nn486sEbu&amp;cid=43350034058&amp;p=1&amp;autoplay=0" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true" style="width: 100%; aspect-ratio: 16 / 9">
 </iframe>
 <p>本文是在这个视频的基础上介绍自己的经验，所以建议先看视频，再读本文。</p>
 <h3 id="参考图生成">参考图生成</h3>
@@ -355,12 +373,19 @@ animate();
 <p>至于表情制作和 Mate Engine 的使用，没什么好说的，按教程视频操作即可。</p>
 <p>对于看板娘在网页前端的显示，则是让 TRAE 调用大肥鱼帮我写的：参考<a href="https://github.com/tk256ailab/vrm-viewer">这个项目</a>，写了一个能在网页 canvas 上显示 VRM 模型并播放 VRMA 动画的页面，模型还会定时执行 VRM 的 blink 眨眼动作，并把脸转向鼠标指针的位置。总共花了 30 多积分（闲时），而且 TRAE 有 browser 工具，遇到显示问题能自己截图、自己分析，所以性价比还是挺高的。这里附上我的 TRAE 邀请链接，看看有没有人有兴趣：https://www.trae.cn/events/code-fission/99EYS27DGVHH?utm_source=copy_link&amp;utm_medium=code_fission</p>
 <p>关于动画，Mate Engine 的动画好像是参数化的，弄不出来，而网上的 VRMA 动画资源又没有比较合适的，所以我就自己做了。做法和 Blender 做其他动画没有任何区别，就是切到姿态模式调动作、插关键帧。VRM 插件支持将 Blender 中的动画导出为 VRMA 格式。</p>
+<p><img src="/img/VRM桌宠制作记录_9.jpg" /></p>
+<p><em>Mate Engine 的跳舞功能，用户可以直接复用别人做好的精美动作，不需要对模型进行任何修改</em></p>
 <h3 id="总结">总结</h3>
 <p>这个教程视频挺好的，可以在比较短的时间内跟着做出一个效果不错的成品，很适合时间有限、又对桌宠这类东西感兴趣的人。</p>
 <p>同时我也发现，对于没有画画基础的新手来说，如果想制作动画、游戏资产等，直接借助 AI 上手 3D 建模可能更方便。我之前关注得比较多的是 Live2D，但 Live2D 的 AI 工具可以说是比较匮乏的：截至 2026 年 12 月，观感最好的是 see-through 自动拆图模型，但这个项目还没有形成稳定的商业工作流；而 Live2D 工作流中最重要的蒙皮、网格变形等操作，网上虽然有一大堆号称全自动的工具，但大多是 vibe coding 出来的玩具，我拿自己的图片一试就错漏百出，完全不适合新手。估计原因一方面是 Live2D 是日本人主导的工作流，日本人比较保守；另一方面是 Live2D 和绘圈关系比较大，而绘圈对 AI 也比较抵触。</p>
 <p>而 3D 建模则不一样：首先有比较成熟的开源 3D 工具 Blender；其次，和 3D 建模关联的几个圈子，比如 3D 打印、MMD、VRChat 等，都是比较开放且拥抱 AI 的社区。3D 建模这一块的 AI 也比较成熟，我在学校的时候就听过点云、SDF、高斯喷溅等 AI 建模或渲染技术，现在也发展出了 Tripo3D、混元等商业建模工具；同时各类通用 LLM 的建模水平也在增强，时不时就听说 GPT-6.X Astra 之类的模型在 3D 建模方面又“核弹爆炸，震惊瘫坐”了。所以说，新手要做点有趣的东西，3D 建模绝对是值得尝试的。</p>
-<p><img src="/img/VRM桌宠制作记录_9.jpg" /></p>
-<p><em>Mate Engine 的跳舞功能，用户可以直接复用别人做好的精美动作，不需要对模型进行任何修改</em></p>
+<div id="vrm-sit-spacer">
+
+</div>
+<div id="vrm-sit-stage">
+<canvas id="vrm-sit-canvas">
+</canvas>
+</div>
 <hr style="margin-top: 2em; margin-bottom: 2em;">
 <script src="https://giscus.app/client.js"
         data-repo="ZimingYuan/zimingyuan.github.io"

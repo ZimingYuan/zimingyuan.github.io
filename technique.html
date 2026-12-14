@@ -15,7 +15,7 @@
                     location.href = '/search.html?' + word.value;
                 }
             };
-            window.onload = () => {
+            document.addEventListener('DOMContentLoaded', () => {
                 document.querySelector('input').addEventListener(
                     'keydown',  (event) => {
                         if (event.key == 'Enter') search();
@@ -28,7 +28,7 @@
                         imageContainer.style.aspectRatio = '16/9';
                     }
                 }
-            }
+            });
         </script>
         <style>
             .image {
