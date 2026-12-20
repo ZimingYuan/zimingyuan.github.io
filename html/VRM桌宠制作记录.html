@@ -246,17 +246,17 @@ function updateHeadFollow(dt) {
 // 把胯骨投影位置对齐到评论区上方那条分割线（模板里 body 的直接子元素 hr），用绝对定位脱离文档流
 const anchorPos = new THREE.Vector3();
 let ruleEl = null;
-function anchor() {
+// 落座比例和上半身高度只在模型加载、画布尺寸变化时量一次并缓存：
+// 动画的呼吸起伏和头部跟随会让胯骨、头部的投影每帧都在变，
+// 若每次对齐都重算 spacer 高度，就会不停触发布局，整页文字跟着上下抖动
+let refFrac = 0;
+let refSpacer = 0;
+function measure() {
   const hips = vrm.humanoid?.getNormalizedBoneNode?.('hips');
   if (!hips) return;
-  ruleEl = ruleEl || document.querySelector('body > hr');
-  if (!ruleEl) return;
-  const wrapWidth = wrap.clientWidth;
-  const wrapHeight = wrap.clientHeight;
   hips.getWorldPosition(anchorPos);
   anchorPos.project(camera);
   const frac = THREE.MathUtils.clamp((1 - anchorPos.y) / 2 + SEAT_OFFSET, 0, 1);
-  // 上半身是透明画布里的实体，用一个等高的空块把正文顶上去，免得模型压住文字
   let headFrac = frac;
   const headNode = vrm.humanoid?.getNormalizedBoneNode?.('head');
   if (headNode) {
@@ -264,11 +264,19 @@ function anchor() {
     anchorPos.project(camera);
     headFrac = (1 - anchorPos.y) / 2 - HEAD_CLEARANCE;
   }
-  spacer.style.height = Math.max(0, (frac - headFrac) * wrapHeight).toFixed(1) + 'px';
+  refFrac = frac;
+  // 上半身是透明画布里的实体，用一个等高的空块把正文顶上去，免得模型压住文字。取整避免亚像素抖动
+  refSpacer = Math.round(Math.max(0, (frac - headFrac) * wrap.clientHeight));
+  spacer.style.height = refSpacer + 'px';
+}
+// 只负责把画布摆到分割线上，不改变文档布局
+function place() {
+  ruleEl = ruleEl || document.querySelector('body > hr');
+  if (!ruleEl) return;
   const bodyRect = document.body.getBoundingClientRect();
   const ruleRect = ruleEl.getBoundingClientRect();
-  wrap.style.top = (ruleRect.top - bodyRect.top - frac * wrapHeight).toFixed(1) + 'px';
-  wrap.style.left = (ruleRect.right - wrapWidth - bodyRect.left).toFixed(1) + 'px';
+  wrap.style.top = (ruleRect.top - bodyRect.top - refFrac * wrap.clientHeight).toFixed(1) + 'px';
+  wrap.style.left = (ruleRect.right - wrap.clientWidth - bodyRect.left).toFixed(1) + 'px';
   wrap.style.opacity = 1;
 }
 const clock = new THREE.Clock();
@@ -282,11 +290,15 @@ function animate() {
     updateAim();
     updateHeadFollow(dt);
     vrm.update(dt);
-    // 图片、字体、评论区懒加载都会让分割线上下移动，所以定期重新对齐一次
+    // 图片、字体、评论区懒加载都会让分割线上下移动，所以定期重新摆放一次画布
     const now = performance.now();
-    if (needAnchor || now - lastAnchorAt > 500) {
-      anchor();
+    if (needAnchor) {
+      measure();
+      place();
       needAnchor = false;
+      lastAnchorAt = now;
+    } else if (now - lastAnchorAt > 500) {
+      place();
       lastAnchorAt = now;
     }
   }
